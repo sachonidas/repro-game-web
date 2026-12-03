@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#060a12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ICSI Lab">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png" type="image/png">
+<title>ICSI Lab · Simulador de microinyección espermática</title>
+<style>
+  :root{
+    --cian:#35e0ff; --ambar:#ffb340; --verde:#5dff8a; --rojo:#ff5d5d; --rosa:#ff8fb3; --morado:#b07cff;
+    --panel:rgba(10,14,26,.94); --borde:#26405e; --texto:#e2f0ff;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:#060a12; color:var(--texto);
+    font-family:"Segoe UI", system-ui, sans-serif;
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden;
+  }
+  #wrap{
+    position:relative; width:min(100vw, 164vh); aspect-ratio:960/560;
+  }
+  @supports (height:100dvh){
+    #wrap{ width:min(100vw, 164dvh); }
+  }
+  canvas#game{
+    display:block; width:100%; height:100%;
+    background:#060a12; border:none; border-radius:0;
+  }
+  #ui{position:absolute; inset:0;}
+  .screen{
+    position:absolute; inset:0; display:none;
+    align-items:center; justify-content:center; padding:20px;
+  }
+  .screen.activa{display:flex;}
+  .panel{
+    background:var(--panel); border:1px solid var(--borde); border-radius:14px;
+    padding:26px 30px; width:min(92%,660px); max-height:96%;
+    overflow:auto;
+    display:flex; flex-direction:column; gap:14px; align-items:center;
+    box-shadow:0 10px 40px rgba(0,0,0,.6);
+  }
+  .panel.grande{width:min(96%,840px);}
+  h1{
+    color:var(--rosa); font-family:ui-monospace, Menlo, Consolas, monospace;
+    font-size:clamp(26px,4.5vw,42px); letter-spacing:2px; text-align:center;
+    text-shadow:0 0 18px rgba(255,143,179,.45);
+  }
+  h2{color:var(--ambar); font-size:clamp(18px,2.6vw,25px); text-align:center;}
+  .sub{color:#8fa8c9; text-align:center; font-size:14px;}
+  .btn{
+    background:linear-gradient(180deg,#1a2a44,#0f1c30); color:var(--texto);
+    border:1px solid var(--cian); border-radius:9px; padding:10px 22px;
+    font-size:16px; cursor:pointer; transition:.15s; font-family:inherit;
+  }
+  .btn:hover, .btn:focus-visible, .btn.sel{background:var(--cian); color:#032838; outline:none; transform:translateY(-1px);}
+  .btn.ppal{border-color:var(--verde); font-weight:bold;}
+  .btn.ppal:hover, .btn.ppal.sel{background:var(--verde); color:#052e14;}
+  .fila{display:flex; gap:12px; flex-wrap:wrap; justify-content:center;}
+  .difi{padding:10px 18px;}
+  .difi.sel{border-color:var(--ambar); background:var(--ambar); color:#33230a; font-weight:bold;}
+  table.niveles{width:100%; border-collapse:collapse;}
+  table.niveles td{padding:8px 10px; border-bottom:1px solid var(--borde); font-size:15px;}
+  table.niveles td.est{color:var(--ambar); letter-spacing:2px; white-space:nowrap;}
+  table.niveles .bloq{color:#4a6688;}
+  .facts{
+    background:rgba(255,143,179,.07); border:1px solid var(--borde); border-radius:10px;
+    padding:12px 16px; font-size:14.5px; line-height:1.55;
+  }
+  .facts b{color:var(--rosa);}
+  .tecla{
+    display:inline-block; border:1px solid #33567a; border-radius:5px; padding:1px 7px;
+    background:#0c182c; font-family:ui-monospace,monospace; font-size:13px; color:var(--ambar);
+  }
+  #padstatus{
+    position:fixed; bottom:8px; right:14px; font-size:12.5px; color:#6f93b4;
+    font-family:ui-monospace,monospace;
+  }
+  .estrellas{font-size:34px; letter-spacing:8px; color:var(--ambar);}
+  .estrellas span{display:inline-block; animation:pop .45s cubic-bezier(.2,2.2,.4,1) both;}
+  @keyframes pop{ from{transform:scale(0) rotate(-40deg); opacity:0;} to{transform:scale(1) rotate(0); opacity:1;} }
+  .nota{font-size:12.5px; color:#5d7f9d; text-align:center;}
+  ul.controles{font-size:15px; line-height:1.9; list-style:none; width:100%;}
+  ul.controles li b{color:var(--cian);}
+  /* ---- Controles táctiles (móvil) ---- */
+  #wrap{touch-action:none; -webkit-tap-highlight-color:transparent;}
+  #tctl{position:absolute; inset:0; pointer-events:none; display:none; z-index:5;}
+  body.tactil #tctl{display:block;}
+  .joy{position:absolute; border-radius:50%; border:2px solid rgba(53,224,255,.45);
+      background:rgba(12,22,38,.40); pointer-events:none; display:none;}
+  .joy .knob{position:absolute; left:50%; top:50%; width:50%; height:50%;
+      margin:-25% 0 0 -25%; border-radius:50%; background:rgba(53,224,255,.45);
+      border:2px solid rgba(53,224,255,.8); box-shadow:0 0 14px rgba(53,224,255,.35);}
+  .joy.rosa{border-color:rgba(255,143,179,.55);}
+  .joy.rosa .knob{background:rgba(255,143,179,.5); border-color:rgba(255,143,179,.9);
+      box-shadow:0 0 14px rgba(255,143,179,.4);}
+  .btnT{position:absolute; border-radius:50%; border:2px solid var(--cian);
+      background:rgba(12,22,38,.55); color:var(--cian); font-size:22px; font-weight:bold;
+      display:none; align-items:center; justify-content:center;
+      pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none;}
+  .btnT.p{background:rgba(53,224,255,.6); color:#032838; transform:scale(.93);}
+  /* cada botón en su lado: 🄰 succión (pipeta) a la IZQUIERDA · 🄱 aguja a la DERECHA */
+  #tA{left:calc(20px + env(safe-area-inset-left)); bottom:calc(34px + env(safe-area-inset-bottom)); width:106px; height:106px; font-size:27px;}
+  #tB{right:calc(20px + env(safe-area-inset-right)); bottom:calc(34px + env(safe-area-inset-bottom)); width:106px; height:106px; font-size:27px; border-color:var(--ambar); color:var(--ambar);}
+  #tB.p{background:rgba(255,179,64,.6); color:#33230a;}
+  .btnT.mini{width:46px; height:46px; bottom:auto; top:calc(10px + env(safe-area-inset-top)); right:calc(10px + env(safe-area-inset-right)); font-size:17px;}
+  body.tactil.jugando .btnT{display:flex;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="960" height="560"></canvas>
+  <div id="ui">
+
+    <!-- ===== MENÚ PRINCIPAL ===== -->
+    <div class="screen" id="scr-menu">
+      <div class="panel">
+        <h1>ICSI LAB</h1>
+        <div class="sub">Simulador de microinyección espermática · FIV/ICSI 🧬🎮</div>
+        <div class="fila">
+          <button class="btn ppal" id="bJugar">▶ Jugar</button>
+          <button class="btn" id="bLibre">🧪 Modo libre · 2 pipetas</button>
+          <button class="btn" id="bControles">🎮 Controles</button>
+        </div>
+        <div class="fila">
+          <button class="btn difi" data-d="facil">😴 Fácil</button>
+          <button class="btn difi" data-d="normal">🙂 Normal</button>
+          <button class="btn difi" data-d="dificil">😈 Difícil</button>
+        </div>
+        <div class="fila">
+          <button class="btn" id="bSonido">🔊 Sonido: sí</button>
+          <button class="btn" id="bVibe">📳 Vibración: sí</button>
+          <button class="btn" id="bCoop">👥 Cooperativo: no</button>
+        </div>
+        <div class="sub" id="progresoMenu"></div>
+        <div class="nota">Simulador educativo · el progreso se guarda solo en este navegador · 📱 móvil: juega en horizontal · en iPhone: «Añadir a pantalla de inicio» para jugar a pantalla completa</div>
+      </div>
+    </div>
+
+    <!-- ===== SELECCIÓN DE NIVEL ===== -->
+    <div class="screen" id="scr-niveles">
+      <div class="panel grande">
+        <h2>Protocolo ICSI · elige la fase</h2>
+        <table class="niveles" id="tablaNiveles"></table>
+        <div class="fila">
+          <button class="btn" id="bVolverMenu">← Menú</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== CONTROLES ===== -->
+    <div class="screen" id="scr-controles">
+      <div class="panel">
+        <h2>Controles del micromanipulador</h2>
+        <ul class="controles">
+          <li>🕹️ <b>Joystick izquierdo</b> (o <span class="tecla">WASD</span> / flechas): aguja de microinyección</li>
+          <li>🕹️ <b>Joystick derecho</b> (o <span class="tecla">IJKL</span>): pipeta succionadora · <b>móvil: 2 joysticks táctiles</b></li>
+          <li>🅰️ <b>A / ○</b> (o <span class="tecla">Espacio</span>): presionar / inyectar / succión</li>
+          <li>🅱️ <b>B / ✕</b> (o <span class="tecla">X</span>): capturar espermatozoide</li>
+          <li>⏸️ <span class="tecla">Esc</span>: salir al menú</li>
+        </ul>
+        <div class="facts">Conecta un <b>mando</b> y pulsa cualquier botón para activarlo. También funciona con teclado. Los menús se navegan con joystick + 🄰.</div>
+        <div class="fila"><button class="btn" id="bVolverCtrl">← Volver</button></div>
+      </div>
+    </div>
+
+    <!-- ===== INTRO DEL NIVEL ===== -->
+    <div class="screen" id="scr-intro">
+      <div class="panel">
+        <h2 id="introTitulo"></h2>
+        <div class="facts" id="introCuerpo"></div>
+        <div class="sub" id="introObjetivo"></div>
+        <div class="fila">
+          <button class="btn ppal" id="bEmpezar">🔬 ¡Empezar!</button>
+          <button class="btn" id="bIntroVolver">← Volver</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== RESULTADO ===== -->
+    <div class="screen" id="scr-result">
+      <div class="panel">
+        <h2 id="resTitulo"></h2>
+        <div class="estrellas" id="resEstrellas"></div>
+        <div class="sub" id="resPuntos"></div>
+        <div class="facts" id="resFact"></div>
+        <div class="fila">
+          <button class="btn ppal" id="bSiguiente">⏭ Siguiente fase</button>
+          <button class="btn" id="bReintentar">↺ Reintentar</button>
+          <button class="btn" id="bResMenu">🏠 Menú</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tctl">
+      <div class="joy" id="joyBase"><div class="knob" id="joyKnob"></div></div>
+      <div class="joy rosa" id="joyBaseH"><div class="knob" id="joyKnobH"></div></div>
+      <div class="btnT" id="tA">🄰</div>
+      <div class="btnT" id="tB">🄱</div>
+      <div class="btnT mini" id="tFull" title="Pantalla completa">⛶</div>
+    </div>
+  </div>
+</div>
+<div id="padstatus">🎮 sin mando — usa teclado, táctil o gamepad</div>
+
+<script>
+"use strict";
+/* ============================================================
+   ICSI LAB · Simulador educativo de microinyección espermática
+   (fertilización in vitro / ICSI)
+   - Controles: Gamepad API (joystick + botones) y teclado
+   - Dificultades: fácil / normal / difícil (precisión, deriva, tiempo)
+   - Progreso guardado en localStorage
+   Importante: es un JUEGO de aprendizaje; el protocolo real se
+   practica en laboratorio con supervisión.
+   ============================================================ */
+
+const CV = document.getElementById('game');
+const g  = CV.getContext('2d');
+const W = 960, H = 560;
+
+/* ---------------- Dificultades ---------------- */
+const DIFFS = {
+  facil:  {label:'Fácil',   tolMult:1.7, timeMult:1.45, driftMult:0.45, speedMult:0.7},
+  normal: {label:'Normal',  tolMult:1.0, timeMult:1.0,  driftMult:1.0,  speedMult:1.0},
+  dificil:{label:'Difícil', tolMult:0.6, timeMult:0.75, driftMult:1.8,  speedMult:1.35},
+};
+
+/* ---------------- Guardado (localStorage) ---------------- */
+const SAVE_KEY = 'icsi-sim-v1';
+const Save = {
+  data: { v:1, diff:'normal', sound:true, vibe:true, coop:false,
+          stars:{ facil:[0,0,0,0,0,0], normal:[0,0,0,0,0,0], dificil:[0,0,0,0,0,0] } },
+  load(){
+    try{ const s = localStorage.getItem(SAVE_KEY);
+      if(s){ const d = JSON.parse(s);
+        if(d && d.v===1 && d.stars){
+          if(typeof d.vibe!=='boolean') d.vibe=true;
+          if(typeof d.coop!=='boolean') d.coop=false;
+          for(const k of ['facil','normal','dificil']){ // migración: 6 niveles
+            d.stars[k]=d.stars[k]||[];
+            while(d.stars[k].length<6) d.stars[k].push(0);
+          }
+          this.data = d;
+        } } }
+    catch(e){ /* sin permiso: se juega sin guardar */ }
+  },
+  save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); }catch(e){} },
+  setStars(nivel, estrellas){
+    const arr = this.data.stars[this.data.diff];
+    if(estrellas > arr[nivel]){ arr[nivel] = estrellas; }
+    this.save();
+  },
+  total(){ return Object.values(this.data.stars).reduce((a,ar)=>a+ar.reduce((x,y)=>x+y,0),0); },
+  unlockedNivel(i){ // desbloqueado si la fase anterior tiene estrella en alguna dificultad
+    if(i===0) return true;
+    return Object.values(this.data.stars).some(ar => ar[i-1] > 0);
+  }
+};
+Save.load();
+
+/* ---------------- Sonido (WebAudio, beeps) ---------------- */
+let AC = null;
+function beep(f=440, d=0.08, type='square', vol=0.10){
+  if(!Save.data.sound) return;
+  try{
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==='suspended') AC.resume();
+    const o=AC.createOscillator(), gn=AC.createGain(), t=AC.currentTime;
+    o.type=type; o.frequency.value=f; o.connect(gn); gn.connect(AC.destination);
+    gn.gain.setValueAtTime(vol,t); gn.gain.exponentialRampToValueAtTime(0.001, t+d);
+    o.start(t); o.stop(t+d+0.03);
+  }catch(e){}
+}
+function jingle(ok){
+  if(ok){ beep(523,.1,'square'); setTimeout(()=>beep(659,.1,'square'),110);
+          setTimeout(()=>beep(784,.16,'square'),220); vib(90,0.35,0.6); }
+  else  { beep(196,.16,'sawtooth'); setTimeout(()=>beep(131,.25,'sawtooth'),140); vib(220,0.85,0.3); }
+}
+
+/* ---------------- Vibración háptica (móvil + rumble de mando) ---------------- */
+function vib(ms=40, strong=0.5, weak=0.3){
+  if(!Save.data.vibe) return;
+  // Móvil: API de vibración estándar
+  try{ if(navigator.vibrate) navigator.vibrate(typeof ms==='number'? ms : 40); }catch(e){}
+  // Mando con motor dual-rumble (Chrome/Edge/Safari modernos)
+  try{
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for(const p of pads){
+      if(p && p.connected && p.vibrationActuator && p.vibrationActuator.playEffect){
+        p.vibrationActuator.playEffect('dual-rumble', {
+          duration: Math.min(ms,2500),
+          strongMagnitude: clamp(strong,0,1),
+          weakMagnitude: clamp(weak,0,1),
+        }).catch(()=>{});
+      }
+    }
+  }catch(e){}
+}
+
+/* ---------------- Entrada: gamepad + teclado ---------------- */
+const KEYMAP = [ // índice 0=A, 1=B
+  ['Space','Enter','KeyZ'],   // A
+  ['KeyX'],                   // B
+];
+const Input = {
+  ax:[0,0], btn:[false,false], hit:[false,false], hitB:false,
+  padHitA:false,
+  stickDir:null, stickDirHit:null, connected:false,
+  _pbtn:[false,false], _padbtn:[false,false], _pdir:null,
+  update(){
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const ps=[]; for(const p of pads){ if(p && p.connected) ps.push(p); }
+    const gp=ps[0]||null, gp2=ps[1]||null;     // 2º pad: Jugador 2 en cooperativo
+    this.connected = !!gp;
+
+    const pb=[false,false];
+    if(gp){
+      const b0=gp.buttons[0], b1=gp.buttons[1];
+      pb[0]=!!(b0&&b0.pressed); pb[1]=!!(b1&&b1.pressed);
+    }
+    const kb=KEYMAP.map(list => list.some(c=>key(c)));
+    const coop=Save.data.coop;
+
+    /* Como en el laboratorio real: LADO IZQUIERDO = pipeta succionadora (holding),
+       LADO DERECHO = aguja de microinyección (la mano dominante inyecta).
+       ax  = aguja   · ax2 = pipeta succionadora */
+    let ax=[0,0], ax2=[0,0];
+    if(gp){
+      // stick izquierdo → pipeta (ax2) · stick derecho → aguja (ax)
+      const lx=gp.axes[0]||0, ly=gp.axes[1]||0;
+      if(Math.hypot(lx,ly)>0.25){ ax2=[lx,ly]; }
+      const rx=gp.axes[2]||0, ry=gp.axes[3]||0;
+      if(Math.hypot(rx,ry)>0.25){ ax=[rx,ry]; }
+      const d=(i)=>gp.buttons[i]&&gp.buttons[i].pressed;
+      let dx=0, dy=0;
+      if(d(14))dx-=1; if(d(15))dx+=1;      // cruceta (lado izquierdo) → pipeta
+      if(d(12))dy-=1; if(d(13))dy+=1;
+      if(dx||dy){ ax2=[dx,dy]; }
+    }
+    // cooperativo: el stick izquierdo del 2º mando maneja la AGUJA (J2, lado derecho)
+    if(coop && gp2){
+      const px=gp2.axes[0]||0, py=gp2.axes[1]||0;
+      if(Math.hypot(px,py)>0.25){ ax=[px,py]; }
+    }
+    // teclado: mano izquierda (WASD/flechas) → pipeta succionadora
+    if(Math.hypot(ax2[0],ax2[1]) < 0.28){
+      ax2=[0,0];
+      if(key('KeyA')||key('ArrowLeft'))  ax2[0]-=1;
+      if(key('KeyD')||key('ArrowRight')) ax2[0]+=1;
+      if(key('KeyW')||key('ArrowUp'))    ax2[1]-=1;
+      if(key('KeyS')||key('ArrowDown'))  ax2[1]+=1;
+      const m=Math.hypot(ax2[0],ax2[1]); if(m>1){ax2[0]/=m;ax2[1]/=m;}
+    }
+    // teclado: mano derecha (IJKL) → aguja de microinyección
+    if(Math.hypot(ax[0],ax[1]) < 0.28){
+      ax=[0,0];
+      if(key('KeyJ')) ax[0]-=1;
+      if(key('KeyL')) ax[0]+=1;
+      if(key('KeyI')) ax[1]-=1;
+      if(key('KeyK')) ax[1]+=1;
+      const m=Math.hypot(ax[0],ax[1]); if(m>1){ax[0]/=m;ax[1]/=m;}
+    }
+    // táctil: joystick izquierdo → pipeta · joystick derecho → aguja
+    if(Tactil.zonas.I && (Math.abs(Tactil.ax[0])>0.15 || Math.abs(Tactil.ax[1])>0.15)){
+      ax2=[...Tactil.ax];
+    }
+    if(Tactil.zonas.H && (Math.abs(Tactil.axH[0])>0.15 || Math.abs(Tactil.axH[1])>0.15)){
+      ax=[...Tactil.axH];
+    }
+    this.ax = ax;
+    this.ax2 = ax2;
+
+    // 🄰 = succión (pipeta, lado izquierdo) · 🄱 = aguja (capturar/pinchar, lado derecho)
+    // cooperativo: el 🄰 del 2º mando es la acción de la AGUJA (J2)
+    const pb2 = (coop && gp2) ? !!(gp2.buttons[0]&&gp2.buttons[0].pressed) : false;
+    this.btn    = [0,1].map(i => pb[i]||kb[i] || (i===0?Tactil.a:false) || (i===1?(Tactil.b||pb2):false));
+    this.hit    = this.btn.map((b,i)=> b && !this._pbtn[i]);
+    this.hitB   = this.hit[1];
+    this.padHitA= pb[0] && !this._padbtn[0];   // pulsación que viene SOLO del mando (menús)
+
+    // dirección del stick izquierdo como botones (para menús)
+    let dir=null;
+    const m=Math.hypot(this.ax2[0],this.ax2[1]);
+    if(m>0.55){ dir = Math.abs(this.ax2[0])>Math.abs(this.ax2[1]) ? (this.ax2[0]>0?'der':'izq') : (this.ax2[1]>0?'aba':'arr'); }
+    this.stickDir=dir;
+    this.stickDirHit = (dir && dir!==this._pdir) ? dir : null;
+    this._pbtn=[...this.btn]; this._padbtn=[...pb]; this._pdir=dir;
+  }
+};
+const keys = {};
+addEventListener('keydown', e=>{
+  keys[e.code]=true;
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','KeyZ','KeyX'].includes(e.code)) e.preventDefault();
+  if(e.code==='Escape' && (state==='playing'||state==='result')) gotoNiveles();
+});
+addEventListener('keyup', e=>{ keys[e.code]=false; });
+function key(c){ return !!keys[c]; }
+
+/* ---------------- Controles táctiles (móvil) ---------------- */
+/* Dos joysticks virtuales: izquierda = pipeta succionadora (rosa) · derecha = aguja (cian) */
+const Tactil = { ax:[0,0], axH:[0,0], zonas:{}, a:false, b:false, usados:false };
+(function(){
+  const esTactil = ('ontouchstart' in window) || (navigator.maxTouchPoints>0) ||
+                   (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  if(esTactil) document.body.classList.add('tactil');
+
+  const wrap = document.getElementById('wrap');
+  const bases={ I:document.getElementById('joyBaseH'),   // izquierda = pipeta succionadora (rosa)
+                H:document.getElementById('joyBase') };  // derecha = aguja (cian)
+  const knobs={ I:document.getElementById('joyKnobH'),  H:document.getElementById('joyKnob') };
+  const tA = document.getElementById('tA'), tB = document.getElementById('tB'),
+        tF = document.getElementById('tFull');
+
+  function radioBase(){
+    const r=wrap.getBoundingClientRect();
+    return clamp(r.width*0.095, 64, 128);   // joysticks grandes
+  }
+  function situarBase(zona, e){
+    const r=wrap.getBoundingClientRect();
+    const b=bases[zona];
+    b.style.width = b.style.height = (Tactil.radio*2)+'px';
+    b.style.left  = (e.clientX-r.left-Tactil.radio)+'px';
+    b.style.top   = (e.clientY-r.top -Tactil.radio)+'px';
+    knobs[zona].style.transform='translate(0px,0px)';
+  }
+  function finJoy(zona){
+    delete Tactil.zonas[zona];
+    Tactil[zona==='I'?'ax':'axH']=[0,0];
+    bases[zona].style.display='none';
+  }
+  // Joysticks dinámicos: nacen donde apoyes cada dedo (mitad izq/der)
+  wrap.addEventListener('pointerdown', e=>{
+    if(state!=='playing') return;
+    if(e.target.closest && e.target.closest('.btnT')) return;
+    const r=wrap.getBoundingClientRect();
+    const zona = ((e.clientX-r.left)/r.width < 0.5) ? 'I' : 'H';
+    if(Tactil.zonas[zona]) return;                 // ya hay un dedo en esa mitad
+    Tactil.usados=true;
+    Tactil.zonas[zona]={id:e.pointerId, cx:e.clientX, cy:e.clientY};
+    Tactil.radio=radioBase();
+    bases[zona].style.display='block';
+    situarBase(zona,e);
+    e.preventDefault();
+  }, {passive:false});
+  wrap.addEventListener('pointermove', e=>{
+    let zona=null;
+    for(const k of ['I','H']) if(Tactil.zonas[k] && Tactil.zonas[k].id===e.pointerId) zona=k;
+    if(!zona) return;
+    const z=Tactil.zonas[zona];
+    const dx=e.clientX-z.cx, dy=e.clientY-z.cy;
+    const m=Math.hypot(dx,dy), k=m>Tactil.radio? Tactil.radio/m : 1;
+    const kx=dx*k, ky=dy*k;
+    knobs[zona].style.transform=`translate(${kx}px,${ky}px)`;
+    const nx=clamp(kx/Tactil.radio,-1,1), ny=clamp(ky/Tactil.radio,-1,1);
+    const vec = Math.hypot(nx,ny)>0.16 ? [nx,ny] : [0,0];
+    if(zona==='I') Tactil.ax=vec; else Tactil.axH=vec;
+    e.preventDefault();
+  }, {passive:false});
+  for(const ev of ['pointerup','pointercancel']){
+    wrap.addEventListener(ev, e=>{
+      for(const k of ['I','H']) if(Tactil.zonas[k] && Tactil.zonas[k].id===e.pointerId) finJoy(k);
+    });
+  }
+  // Botones 🄰 / 🄱
+  function bindBoton(el, prop){
+    el.addEventListener('pointerdown', e=>{
+      if(state!=='playing') return;
+      Tactil[prop]=true; el.classList.add('p'); vib(22,.2,.7); e.preventDefault();
+    }, {passive:false});
+    for(const ev of ['pointerup','pointercancel','pointerleave']){
+      el.addEventListener(ev, ()=>{ Tactil[prop]=false; el.classList.remove('p'); });
+    }
+  }
+  bindBoton(tA,'a'); bindBoton(tB,'b');
+  // Pantalla completa
+  tF.addEventListener('pointerdown', e=>{
+    e.preventDefault();
+    if(document.fullscreenElement){ document.exitFullscreen && document.exitFullscreen(); }
+    else if(document.documentElement.requestFullscreen){
+      document.documentElement.requestFullscreen().catch(()=>{});
+    }
+    if(navigator.screenOrientation && navigator.screenOrientation.lock){
+      navigator.screenOrientation.lock('landscape').catch(()=>{});
+    }
+  });
+  document.addEventListener('fullscreenchange', ()=>{
+    tF.textContent = document.fullscreenElement? '🗗' : '⛶';
+  });
+})();
+
+/* ---------------- Utilidades ---------------- */
+const rand=(a,b)=> a+Math.random()*(b-a);
+const clamp=(v,a,b)=> v<a?a:(v>b?b:v);
+const dist=(x1,y1,x2,y2)=> Math.hypot(x2-x1,y2-y1);
+function wrapAng(a){ while(a>Math.PI)a-=Math.PI*2; while(a<-Math.PI)a+=Math.PI*2; return a; }
+
+/* ---------------- Decoración común ---------------- */
+function fondoJuego(gx){
+  const grd=gx.createLinearGradient(0,0,0,H);
+  grd.addColorStop(0,'#0c1a2e'); grd.addColorStop(.55,'#08101c'); grd.addColorStop(1,'#050a12');
+  gx.fillStyle=grd; gx.fillRect(0,0,W,H);
+  const rad=gx.createRadialGradient(W/2,H/2,120,W/2,H/2,620);
+  rad.addColorStop(0,'rgba(53,224,255,.05)'); rad.addColorStop(1,'rgba(0,0,0,.30)');
+  gx.fillStyle=rad; gx.fillRect(0,0,W,H);
+}
+let sacudida=0;
+function sacude(f=3){ sacudida=Math.max(sacudida,f); }
+
+/* ============================================================
+   FASES · Todas declaran: time, lives?, done, success, score, obj, hint
+   ============================================================ */
+class Mini{
+  constructor(D){ this.D=D; this.time=60; this.lives=null; this.done=false;
+                  this.success=false; this.score=0; this.hint=''; this.obj=''; }
+  update(dt){} draw(gx){}
+}
+
+/* ---------- Fase 1 · Alineación del oocito (cuerpo polar abajo) ---------- */
+class NivAlineación extends Mini{
+  constructor(D){
+    super(D);
+    this.time=40*D.timeMult;
+    this.hint='Joystick ←→: girar el oocito · deja el cuerpo polar en la zona marcada';
+    this.obj='Alinea el cuerpo polar a las 6 en punto (3 oocitos)';
+    this.cx=W/2; this.cy=300; this.R=100;
+    this.tol=0.17*D.tolMult;              // radianes
+    this.holdT=1.2*D.timeMult;
+    this.pb=0;                              // ángulo actual del cuerpo polar
+    this.wander=0;
+    this.prog=0; this.ronda=0; this.totalR=3;
+    this._nuevo();
+  }
+  _nuevo(){
+    this.pb=rand(-2.6,2.6);
+    if(Math.abs(wrapAng(this.pb-Math.PI/2))<0.6) this.pb+=2.2; // empezar lejos del objetivo
+    this.prog=0;
+  }
+  update(dt){
+    this.time-=dt;
+    // deriva del oocito (rotación natural en la placa)
+    this.wander += rand(-1,1)*240*this.D.driftMult*dt;
+    const cap2=1.1*this.D.driftMult+0.15;
+    this.wander=clamp(this.wander,-cap2,cap2);
+    // cerca del objetivo el oocito "se asienta": la deriva se amortigua
+    const d0=Math.abs(wrapAng(this.pb - Math.PI/2));
+    const amort=0.35 + 0.65*Math.min(1, d0/1.2);
+    this.pb += this.wander*amort*dt;
+    // control del jugador: gira con el stick
+    this.pb += Input.ax[0]*3.0*dt;
+    const d=Math.abs(wrapAng(this.pb - Math.PI/2));
+    if(d<=this.tol){
+      this.prog += dt/this.holdT;
+      if(Math.random()<.1) beep(900,.03,'triangle',.04);
+      if(this.prog>=1){
+        this.ronda++; beep(720,.1,'square'); vib(70,.35,.7);
+        if(this.ronda>=this.totalR){
+          this.success=true;
+          this.score=clamp(72+this.ronda*9+Math.max(0,this.time)*0.4,60,105);
+          this.done=true; jingle(true); return;
+        }
+        this._nuevo();
+      }
+    }else{
+      this.prog=Math.max(0,this.prog-1.8*dt);
+    }
+    if(this.time<=0 && !this.done){
+      this.success=false; this.score=clamp(this.ronda/this.totalR*40,0,40);
+      this.done=true; jingle(false);
+    }
+  }
+  draw(gx){
+    // placa de Petri
+    fondoJuego(gx);
+    gx.beginPath(); gx.ellipse(W/2,H/2+70,420,180,0,0,Math.PI*2);
+    gx.strokeStyle='rgba(53,224,255,.10)'; gx.lineWidth=3; gx.stroke();
+    // línea objetivo (6 en punto) + zona marcada
+    gx.strokeStyle='rgba(93,255,138,.6)'; gx.lineWidth=2; gx.setLineDash([6,5]);
+    gx.beginPath();
+    gx.moveTo(this.cx, this.cy+this.R+16); gx.lineTo(this.cx, this.cy+this.R+95);
+    gx.stroke(); gx.setLineDash([]);
+    gx.beginPath();
+    gx.arc(this.cx,this.cy,this.R+34, Math.PI/2-this.tol*1.6, Math.PI/2+this.tol*1.6);
+    gx.strokeStyle='rgba(93,255,138,.7)'; gx.lineWidth=5; gx.stroke();
+    // oocito
+    gx.beginPath(); gx.arc(this.cx,this.cy,this.R,0,Math.PI*2);
+    gx.fillStyle='#20142e'; gx.fill();
+    gx.strokeStyle='#ff8fb3'; gx.lineWidth=7; gx.stroke();      // zona pelúcida
+    gx.beginPath(); gx.arc(this.cx,this.cy,this.R-12,0,Math.PI*2);
+    gx.fillStyle='#3c2347'; gx.fill();
+    // retícula interior tenue
+    gx.strokeStyle='rgba(255,143,179,.15)'; gx.lineWidth=1;
+    for(const rr of [30,55,78]){ gx.beginPath(); gx.arc(this.cx,this.cy,rr,0,Math.PI*2); gx.stroke(); }
+    // cuerpo polar (bultito sobre la zona)
+    const px=this.cx+Math.cos(this.pb)*this.R, py=this.cy+Math.sin(this.pb)*this.R;
+    gx.fillStyle='#ffcf6e';
+    gx.beginPath(); gx.arc(px,py,12,0,Math.PI*2); gx.fill();
+    gx.strokeStyle='#04222e'; gx.lineWidth=2; gx.stroke();
+    // barra de alineación
+    gx.fillStyle='#0a1725'; gx.fillRect(W/2-110,H-52,220,16);
+    gx.fillStyle='#5dff8a'; gx.fillRect(W/2-110,H-52,220*this.prog,16);
+    gx.strokeStyle='#1d3a55'; gx.strokeRect(W/2-109.5,H-51.5,220,16);
+    gx.fillStyle='#8fa8c9'; gx.font='12px system-ui'; gx.textAlign='center';
+    gx.fillText(`Oocito ${this.ronda+1}/${this.totalR} · cuerpo polar dentro de la zona verde`, W/2, H-58);
+    gx.textAlign='left';
+  }
+}
+
+/* ---------- Fase 2 · Fijación con la pipeta succionadora ---------- */
+class NivFijación extends Mini{
+  constructor(D){
+    super(D);
+    this.time=45*D.timeMult;
+    this.hint='🄰 (Espacio) mantén: aumenta la succión · suelta: baja';
+    this.obj='Mantén la succión en la banda verde 1,5 s sin deformar el oocito';
+    this.suc=0; this.prog=0; this.deform=0;
+    this.bandA=0.34, this.bandB=0.34+0.34*D.tolMult;  // banda de succión segura
+    this.holdT=1.5*D.timeMult;
+    this.cx=W/2; this.cy=290; this.R=96;
+  }
+  update(dt){
+    this.time-=dt;
+    if(Input.btn[0]) this.suc += 0.55*dt; else this.suc -= 0.42*dt;
+    // pequeña ondulación natural del sistema (velocidad, no salto por frame)
+    this.suc = clamp(this.suc + Math.sin(this.time*1.7)*0.02*dt*this.D.driftMult, 0, 1.2);
+    const enBanda = this.suc>=this.bandA && this.suc<=this.bandB;
+    if(enBanda){
+      this.prog += dt/this.holdT;
+      if(Math.random()<.09) beep(760,.03,'triangle',.04);
+    }else{
+      this.prog=Math.max(0,this.prog-1.2*dt);
+    }
+    // succión excesiva deforme
+    this._vt=Math.max(0,(this._vt||0)-dt);
+    if(this.suc>0.82){
+      this.deform += (this.suc-0.82)*170*dt;
+      if(Math.random()<.2) beep(180,.05,'sawtooth',.05);
+      if(this._vt<=0){ vib(32,.9,.15); this._vt=0.32; sacude(2.2); }
+    }else{
+      this.deform=Math.max(0,this.deform-26*dt);
+    }
+    if(this.prog>=1){
+      this.success=true;
+      this.score=clamp(100 - this.deform*0.5 + Math.max(0,this.time)*0.4, 55, 105);
+      this.done=true; jingle(true); return;
+    }
+    if(this.deform>=100){
+      this.success=false; this.score=25; this.done=true; jingle(false); return;
+    }
+    if(this.time<=0 && !this.done){
+      this.success=false; this.score=clamp(this.prog*40,0,40); this.done=true; jingle(false);
+    }
+  }
+  draw(gx){
+    fondoJuego(gx);
+    // pipeta succionadora (izquierda)
+    gx.strokeStyle='#35e0ff'; gx.lineWidth=9; gx.lineCap='round';
+    gx.beginPath(); gx.moveTo(this.cx-this.R-190, this.cy); gx.lineTo(this.cx-this.R-46, this.cy); gx.stroke();
+    gx.lineWidth=4;
+    gx.beginPath(); gx.moveTo(this.cx-this.R-46,this.cy); gx.lineTo(this.cx-this.R-8,this.cy); gx.stroke();
+    // oocito: se aplasta un poco con la succión y se deforma si hay exceso
+    const f=1 + 0.10*clamp(this.suc,0,1) + this.deform/100*0.20;   // estiramiento
+    const rx=this.R*Math.sqrt(f), ry=this.R/Math.sqrt(f);
+    gx.beginPath(); gx.ellipse(this.cx,this.cy,rx,ry,0,0,Math.PI*2);
+    gx.fillStyle='#20142e'; gx.fill();
+    gx.strokeStyle=this.deform>60?'#ff5d5d':'#ff8fb3'; gx.lineWidth=7; gx.stroke();
+    gx.beginPath(); gx.ellipse(this.cx,this.cy,rx-10,ry-10,0,0,Math.PI*2);
+    gx.fillStyle='#3c2347'; gx.fill();
+    // medidor de succión
+    const mx=W/2-140, my=H-118, mw=280, mh=26;
+    gx.fillStyle='#0a1725'; gx.fillRect(mx,my,mw,mh);
+    // banda verde
+    gx.fillStyle='rgba(93,255,138,.35)'; gx.fillRect(mx+mw*this.bandA,my-6,mw*(this.bandB-this.bandA),mh+12);
+    // nivel
+    const nivel_=clamp(this.suc/1.0,0,1);
+    gx.fillStyle = (this.suc>0.82)?'#ff5d5d' : (this.suc>=this.bandA&&this.suc<=this.bandB?'#5dff8a':'#ffb340');
+    gx.fillRect(mx,my,mw*nivel_,mh);
+    gx.strokeStyle='#26405e'; gx.strokeRect(mx+.5,my+.5,mw,mh);
+    gx.fillStyle='#8fa8c9'; gx.font='12px system-ui'; gx.textAlign='center';
+    gx.fillText('nivel de succión', mx+mw/2, my-10);
+    gx.textAlign='left';
+    // progreso
+    gx.fillStyle='#0a1725'; gx.fillRect(W/2-110,H-52,220,16);
+    gx.fillStyle='#5dff8a'; gx.fillRect(W/2-110,H-52,220*this.prog,16);
+    gx.strokeStyle='#1d3a55'; gx.strokeRect(W/2-109.5,H-51.5,220,16);
+    // daño
+    if(this.deform>0){
+      gx.fillStyle='#0a1725'; gx.fillRect(W/2+140,H-118,150,14);
+      gx.fillStyle=this.deform>60?'#ff5d5d':'#ffb340'; gx.fillRect(W/2+140,H-118,150*clamp(this.deform/100,0,1),14);
+      gx.fillStyle='#8fa8c9'; gx.font='11px system-ui';
+      gx.fillText('deformación (daño)', W/2+140, H-124);
+    }
+  }
+}
+
+/* ---------- Fase 3 · Selección y captura del espermatozoide ---------- */
+class NivCaptura extends Mini{
+  constructor(D){
+    super(D);
+    this.time=50*D.timeMult;
+    this.hint='Stick derecho: mover la aguja · 🄱 (X): aspirar el más cercano';
+    this.obj='Captura un espermatozoide de buena calidad (⭐⭐⭐ lo mejor)';
+    this.px=W/2; this.py=H/2;
+    this.sperm=[]; this.capturado=null;
+    for(let i=0;i<6;i++) this._spawn(true);
+    this.aros=[];
+  }
+  _spawn(inicial){
+    const grade=1+Math.floor(rand(0,3));   // 1 malsalud · 2 ok · 3 selecto
+    const x=inicial? rand(150,W-90): rand(150,W-90);
+    const y=inicial? rand(90,H-90): rand(90,H-90);
+    const vel=[150,105,60][grade-1]*this.D.speedMult;
+    const a=rand(0,Math.PI*2);
+    this.sperm.push({x,y,vx:Math.cos(a)*vel,vy:Math.sin(a)*vel,ph:rand(0,6),grade,vx0:Math.cos(a)*vel,vy0:Math.sin(a)*vel});
+  }
+  update(dt){
+    this.time-=dt;
+    this.px=clamp(this.px+Input.ax[0]*300*dt,90,W-30);
+    this.py=clamp(this.py+Input.ax[1]*300*dt,64,H-60);
+    // nadar
+    for(const s of this.sperm){
+      s.ph+=dt*8;
+      const curva=Math.sin(s.ph*0.35)*(s.grade===1?2.4:(s.grade===3?0.5:1.2))*this.D.speedMult;
+      const sp=Math.hypot(s.vx0,s.vy0);
+      const a0=Math.atan2(s.vy0,s.vx0)+curva*dt;
+      s.vx0=Math.cos(a0)*sp; s.vy0=Math.sin(a0)*sp;
+      s.x+=s.vx0*dt; s.y+=s.vy0*dt;
+      if(s.x<140||s.x>W-70) s.vx0*=-1;
+      if(s.y<70||s.y>H-46) s.vy0*=-1;
+      s.x=clamp(s.x,140,W-70); s.y=clamp(s.y,70,H-46);
+    }
+    // captura
+    if(Input.hitB && !this.capturado){
+      let best=null, bd=1e18;
+      for(let i=0;i<this.sperm.length;i++){
+        const s=this.sperm[i], d=dist(this.px,this.py,s.x,s.y);
+        if(d<bd){bd=d;best=i;}
+      }
+      const radio=34*this.D.tolMult;
+      if(best!=null && bd<=radio){
+        const s=this.sperm[best];
+        this.capturado=s.grade;
+        this.sperm.splice(best,1);
+        this.succ_ = s;
+        beep(700,.09); setTimeout(()=>beep(980,.09),100);
+        for(let k=0;k<8;k++) this.aros.push({x:s.x,y:s.y,r:6,t:.5,c:'#5dff8a'});
+        if(s.grade===1) jingle(false);
+        // vibración según la calidad del espermatozoide atrapado
+        vib(s.grade===1?160:80, s.grade===1?1:.45, s.grade===3?.9:.5);
+        // terminar tras fijar la calidad
+        this.done=true;
+        this.success=true;
+        this.score = [30,62,90][s.grade-1] + Math.max(0,this.time)*0.3;
+        this.score=clamp(this.score, 15, 105);
+        jingle(s.grade>=2);
+      }else{
+        beep(150,.1,'sawtooth',.08);
+      }
+    }
+    for(const a of this.aros){ a.t-=dt; a.r+=60*dt; }
+    this.aros=this.aros.filter(a=>a.t>0);
+    if(this.time<=0 && !this.done){
+      this.success=false; this.score=18; this.done=true; jingle(false);
+    }
+  }
+  draw(gx){
+    fondoJuego(gx);
+    // placa
+    gx.beginPath(); gx.ellipse(W/2,H/2+40,430,220,0,0,Math.PI*2);
+    gx.strokeStyle='rgba(53,224,255,.10)'; gx.lineWidth=3; gx.stroke();
+    // espermatozoides
+    for(const s of this.sperm){
+      const col=s.grade===3?'#5dff8a':(s.grade===2?'#ffb340':'#ff5d5d');
+      // cola ondulante
+      gx.strokeStyle=col; gx.lineWidth=2;
+      gx.beginPath(); gx.moveTo(s.x,s.y);
+      const a=Math.atan2(s.vy0,s.vx0);
+      for(let i=1;i<=4;i++){
+        const l=i*12, w=Math.sin(s.ph+i)*5;
+        gx.lineTo(s.x-Math.cos(a)*l - Math.sin(a)*w, s.y-Math.sin(a)*l + Math.cos(a)*w);
+      }
+      gx.stroke();
+      // cabeza
+      gx.fillStyle=col;
+      gx.beginPath(); gx.ellipse(s.x,s.y,7,5,a,0,Math.PI*2); gx.fill();
+      // estrellas de calidad
+      gx.fillStyle=col; gx.font='10px system-ui'; gx.textAlign='center';
+      gx.fillText('⭐'.repeat(s.grade), s.x, s.y-12); gx.textAlign='left';
+    }
+    // aguja (injection pipette)
+    gx.strokeStyle='#d7ecff'; gx.lineWidth=3; gx.lineCap='round';
+    gx.beginPath(); gx.moveTo(W-30,this.py*0+this.py); gx.lineTo(this.px+14,this.py); gx.stroke();
+    gx.strokeStyle='#35e0ff'; gx.lineWidth=5;
+    gx.beginPath(); gx.moveTo(this.px+14,this.py); gx.lineTo(this.px,this.py); gx.stroke();
+    gx.fillStyle='#35e0ff';
+    gx.beginPath(); gx.arc(this.px,this.py,5,0,Math.PI*2); gx.fill();
+    // aros de pulsación
+    for(const a of this.aros){ gx.globalAlpha=a.t*2; gx.strokeStyle=a.c; gx.lineWidth=2;
+      gx.beginPath(); gx.arc(a.x,a.y,a.r,0,Math.PI*2); gx.stroke(); gx.globalAlpha=1; }
+    //"captura" marcador de radio
+    gx.strokeStyle='rgba(53,224,255,.25)'; gx.lineWidth=1.5;
+    gx.beginPath(); gx.arc(this.px,this.py,34*this.D.tolMult,0,Math.PI*2); gx.stroke();
+    gx.fillStyle='#8fa8c9'; gx.font='13px system-ui';
+    gx.fillText('Aguja de microinyección · elige el espermatozoide con más ⭐', 24, H-52);
+  }
+}
+
+/* ---------- Fase 4 · Atravesar la zona pelúcida ---------- */
+class NivZona extends Mini{
+  constructor(D){
+    super(D);
+    this.time=45*D.timeMult;
+    this.hint='🄰 (Espacio) mantén: avanzar · stick derecho ↑↓: compensar la deriva';
+    this.obj='Atraviesa la zona pelúcida hasta la membrana sin dañar el oocito';
+    this.prog=0; this.dan=0;
+    this.band=34*D.tolMult;
+    this.phase=rand(0,6);
+    this.oy=0;      // desviación lateral de la aguja
+    this.ox0=505;   // x inicial de la aguja (justo fuera de la zona pelúcida)
+    this.tipx=0;
+  }
+  update(dt){
+    this.time-=dt;
+    this._vt=Math.max(0,(this._vt||0)-dt);
+    this.phase+=dt*1.4;
+    // centro del canal: ondula con la deriva
+    this.ccy = Math.sin(this.phase)*64*this.D.driftMult + Math.sin(this.phase*2.3)*14*this.D.driftMult;
+    this.oy = clamp(this.oy + Input.ax[1]*190*dt, -110, 110);
+    const lateral=Math.abs(this.oy-this.ccy);
+    const dentro=lateral<=this.band;
+    if(Input.btn[0]){
+      this.prog += (dentro?0.26:0.10)*dt;
+      if(dentro && this._vt<=0){ vib(18,.12,.55); this._vt=0.22; } // pulso suave: la aguja "come pared"
+    }else{
+      this.prog=Math.max(0,this.prog-0.05*dt);
+    }
+    if(!dentro){
+      this.dan += (lateral-this.band)*0.5*dt*(this.D.driftMult*0.6+0.4);
+      if(Math.random()<.25) beep(190,.04,'sawtooth',.05);
+      if(this._vt<=0){ vib(55,.95,.25); this._vt=0.4; sacude(2.6); }  // aviso fuerte: estás dañando
+    }else this.dan=Math.max(0,this.dan-14*dt);
+    if(this.prog>=1){
+      this.success=true;
+      this.score=clamp(100-this.dan*0.6+Math.max(0,this.time)*0.4,55,105);
+      this.done=true; jingle(true); return;
+    }
+    if(this.dan>=100){
+      this.success=false; this.score=20; this.done=true; jingle(false); return;
+    }
+    if(this.time<=0 && !this.done){
+      this.success=false; this.score=clamp(this.prog*40,0,40); this.done=true; jingle(false);
+    }
+    this.tipx = this.ox0 + this.prog*(205-this.ox0); // atraviesa hasta la membrana del lado opuesto
+  }
+  draw(gx){
+    fondoJuego(gx);
+    // oocito a la izquierda
+    const ocx=330, ocy=H/2, R=165;
+    gx.beginPath(); gx.arc(ocx,ocy,R,0,Math.PI*2);
+    gx.fillStyle='#1a1226'; gx.fill();
+    gx.strokeStyle='#ff8fb3'; gx.lineWidth=22; gx.stroke();      // zona pelúcida gruesa
+    gx.beginPath(); gx.arc(ocx,ocy,R-22,0,Math.PI*2); gx.fillStyle='#39224a'; gx.fill();
+    // canal objetivo (corredor)
+    gx.strokeStyle='rgba(93,255,138,.55)'; gx.lineWidth=2; gx.setLineDash([8,6]);
+    gx.beginPath(); gx.moveTo(ocx+R-11, ocy+this.ccy-this.band);
+    gx.lineTo(215, ocy+this.ccy-this.band);
+    gx.moveTo(ocx+R-11, ocy+this.ccy+this.band); gx.lineTo(215, ocy+this.ccy+this.band);
+    gx.stroke(); gx.setLineDash([]);
+    // línea del eje
+    gx.strokeStyle='rgba(255,255,255,.06)'; gx.lineWidth=1;
+    gx.beginPath(); gx.moveTo(ocx+R,ocy); gx.lineTo(40,ocy); gx.stroke();
+    // aguja
+    const ty=ocy+this.oy;
+    gx.strokeStyle='#d7ecff'; gx.lineWidth=6; gx.lineCap='round';
+    gx.beginPath(); gx.moveTo(W-24,ty); gx.lineTo(this.tipx+40,ty); gx.stroke();
+    gx.strokeStyle='#35e0ff'; gx.lineWidth=3;
+    gx.beginPath(); gx.moveTo(this.tipx+40,ty); gx.lineTo(this.tipx,ty); gx.stroke();
+    gx.fillStyle='#35e0ff';
+    gx.beginPath(); gx.arc(this.tipx,ty,5,0,Math.PI*2); gx.fill();
+    // medidores
+    const my=H-116;
+    gx.fillStyle='#0a1725'; gx.fillRect(W/2-220,my,200,14);
+    gx.fillStyle='#5dff8a'; gx.fillRect(W/2-220,my,200*this.prog,14);
+    gx.strokeStyle='#1d3a55'; gx.strokeRect(W/2-219.5,my+.5,200,14);
+    gx.fillStyle='#8fa8c9'; gx.font='11px system-ui';
+    gx.fillText('avance por la zona', W/2-220, my-5);
+    gx.fillStyle='#0a1725'; gx.fillRect(W/2+20,my,200,14);
+    gx.fillStyle=this.dan>60?'#ff5d5d':'#ffb340'; gx.fillRect(W/2+20,my,200*clamp(this.dan/100,0,1),14);
+    gx.strokeRect(W/2+20.5,my+.5,200,14);
+    gx.fillText('daño al oocito', W/2+20, my-5);
+    gx.fillStyle='#8fa8c9'; gx.font='13px system-ui';
+    gx.fillText('Mantén la aguja dentro del corredor verde hasta atravesar la membrana', 24, H-52);
+  }
+}
+
+/* ---------- Fase 5 · Microinyección final ---------- */
+class NivInyección extends Mini{
+  constructor(D){
+    super(D);
+    this.time=50*D.timeMult;
+    this.hint='Stick derecho: situar · 🄰 (Espacio) mantén: aspirar citoplasma · 🄱 (X): ¡inyectar!';
+    this.obj='Aspira citoplasma (rebojo) y deposita el espermatozoide';
+    this.x=W/2; this.y=H/2;
+    this.dvx=rand(-40,40)*this.D.driftMult; this.dvy=rand(-40,40)*this.D.driftMult;
+    this.safe=64*D.tolMult;
+    this.fase='situación'; // situacion → aspirar → inyectar
+    this.prog=0; this.rebojo=0; this.rebojoObj=64;
+    this.particulas=[];
+  }
+  update(dt){
+    this.time-=dt;
+    this.dvx+=rand(-1,1)*200*this.D.driftMult*dt; this.dvy+=rand(-1,1)*200*this.D.driftMult*dt;
+    const s=Math.hypot(this.dvx,this.dvy), cap2=55*this.D.driftMult+20;
+    if(s>cap2){ this.dvx*=cap2/s; this.dvy*=cap2/s; }
+    this.x=clamp(this.x+(Input.ax[0]*230+this.dvx)*dt, 40, W-40);
+    this.y=clamp(this.y+(Input.ax[1]*230+this.dvy)*dt, 64, H-40);
+    const dentro=dist(this.x,this.y,W/2,H/2)<=this.safe;
+    if(this.fase==='situación'){
+      if(dentro){
+        this.prog+=dt/0.9;
+        if(Math.random()<.1) beep(920,.03,'triangle',.04);
+        if(this.prog>=1){ this.fase='aspirar'; beep(620,.1); }
+      }else this.prog=Math.max(0,this.prog-1.2*dt);
+    }
+    else if(this.fase==='aspirar'){
+      if(dentro && Input.btn[0]){
+        const prev=this.rebojo;
+        this.rebojo=Math.min(this.rebojoObj, this.rebojo+26*dt);
+        const ter=this.rebojoObj/3;
+        if((prev<ter && this.rebojo>=ter) || (prev<ter*2 && this.rebojo>=ter*2)) vib(30,.35,.75);
+        if(Math.random()<.15) beep(480+this.rebojo*3,.03,'triangle',.045);
+        if(this.rebojo>=this.rebojoObj){ this.fase='inyectar'; beep(680,.1); }
+      } else if(!dentro) this.rebojo=Math.max(0,this.rebojo-8*dt);
+      if(this.time<=0 && !this.done){ this._fin(false); return; }
+    }
+    else if(this.fase==='inyectar'){
+      if(Input.hitB){
+        vib(220,1,.75); sacude(4.5);
+        for(let k=0;k<10;k++) this.particulas.push({x:this.x,y:this.y,vx:rand(-90,90),vy:rand(-90,90),t:.6,c:'#5dff8a'});
+        this.success=true;
+        this.score=clamp(100+Math.max(0,this.time)*0.5,70,105);
+        this.done=true; jingle(true);
+      }
+    }
+    for(const p of this.particulas){ p.t-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; }
+    this.particulas=this.particulas.filter(p=>p.t>0);
+    if(this.time<=0 && !this.done) this._fin(false);
+  }
+  _fin(ok){
+    this.success=ok;
+    this.score= ok? 100: clamp((this.fase==='inyectar'?60:(this.fase==='aspirar'? this.rebojo/this.rebojoObj*50+15 : this.prog*40)),15,60);
+    this.done=true; jingle(ok);
+  }
+  draw(gx){
+    fondoJuego(gx);
+    // oocito gigante (zoom del interior)
+    gx.beginPath(); gx.arc(W/2,H/2,215,0,Math.PI*2);
+    gx.fillStyle='#2b1836'; gx.fill();
+    gx.strokeStyle='rgba(255,143,179,.5)'; gx.lineWidth=14; gx.stroke();
+    // citoplasma moteado
+    gx.fillStyle='rgba(255,255,255,.05)';
+    for(let i=0;i<40;i++){
+      const a=i*2.399, r=30+((i*53)%170);
+      gx.beginPath(); gx.arc(W/2+Math.cos(a)*r,H/2+Math.sin(a)*r,3+((i*7)%5),0,Math.PI*2); gx.fill();
+    }
+    // zona segura
+    gx.strokeStyle='rgba(93,255,138,.7)'; gx.lineWidth=3; gx.setLineDash([7,6]);
+    gx.beginPath(); gx.arc(W/2,H/2,this.safe,0,Math.PI*2); gx.stroke(); gx.setLineDash([]);
+    // aguja
+    gx.strokeStyle='#d7ecff'; gx.lineWidth=7; gx.lineCap='round';
+    gx.beginPath(); gx.moveTo(W-20,this.y); gx.lineTo(this.x+16,this.y); gx.stroke();
+    gx.strokeStyle='#35e0ff'; gx.lineWidth=3.5;
+    gx.beginPath(); gx.moveTo(this.x+16,this.y); gx.lineTo(this.x,this.y); gx.stroke();
+    gx.fillStyle='#5dff8a';
+    gx.beginPath(); gx.arc(this.x,this.y,4,0,Math.PI*2); gx.fill();
+    // textos por fase
+    gx.fillStyle='#8fa8c9'; gx.font='14px system-ui'; gx.textAlign='center';
+    const textos={
+      'situación':'1️⃣ Sitúa la aguja dentro del anillo verde',
+      'aspirar'  :'2️⃣ Mantén 🄰 (Espacio) para aspirar citoplasma',
+      'inyectar' :'3️⃣ Pulsa 🄱 (X) para ¡inyectar el espermatozoide!',
+    };
+    gx.fillText(textos[this.fase]||'', W/2, H-70); gx.textAlign='left';
+    // medidor de rebojo
+    const mx=W/2-140, my=H-116;
+    gx.fillStyle='#0a1725'; gx.fillRect(mx,my,280,14);
+    gx.fillStyle='#ff8fb3'; gx.fillRect(mx,my,280*clamp(this.rebojo/this.rebojoObj,0,1),14);
+    gx.strokeStyle='#1d3a55'; gx.strokeRect(mx+.5,my+.5,280,14);
+    gx.fillStyle='#8fa8c9'; gx.font='11px system-ui';
+    gx.fillText('citoplasma aspirado (rebojo)', mx, my-5);
+    for(const p of this.particulas){ gx.globalAlpha=p.t*2; gx.fillStyle=p.c; gx.fillRect(p.x-2,p.y-2,4,4); gx.globalAlpha=1; }
+  }
+}
+
+/* ---------- Fase 6 · Modo libre · las DOS pipetas ---------- */
+class NivLibre extends Mini{
+  constructor(D){
+    super(D);
+    this.time=150*D.timeMult;
+    this.hint='Stick izq: pipeta succionadora · Stick der: aguja · 🄰 (Espacio): succión · 🄱 (X): capturar / pinchar';
+    this.obj='Fija el oocito con la succionadora, pincha con la aguja e inyecta · ¡modo libre!';
+    // oocito (deriva lenta si no está fijado)
+    this.ox=W*0.44; this.oy=H/2; this.R=88;
+    this.ovx=rand(-8,8); this.ovy=rand(-8,8); this.pbAng=-Math.PI/2;
+    // pipeta succionadora (jug. con stick derecho / IJKL / 2º joystick táctil)
+    this.hx=W*0.10; this.hy=H/2;
+    this.sucOn=false; this.latched=false; this.latchAng=0;
+    // aguja de microinyección (stick izquierdo)
+    this.nx=W-70; this.ny=H/2;
+    this.prick=0; this.entry=null; this.carry=null; this._bloqueo=0;
+    // espermatozoides nadando
+    this.sperm=[];
+    for(let i=0;i<4;i++){
+      const a=rand(0,Math.PI*2), v=[125,95,70,105][i]*this.D.speedMult;
+      this.sperm.push({x:rand(W*0.28,W*0.8), y:rand(90,420), a, v, ph:rand(0,6), g:1+(i%3)});
+    }
+    this.goals={fij:false,capt:false,punc:false,iny:false};
+    this._celebro=false; this._celebra=0; this._resp=0;
+    this.chispas=[];
+  }
+  update(dt){
+    this.time-=dt;
+    this._bloqueo=Math.max(0,this._bloqueo-dt);
+    this._vt=Math.max(0,(this._vt||0)-dt);
+    // oocito
+    if(!this.latched){
+      this.ovx+=rand(-1,1)*14*this.D.driftMult*dt; this.ovy+=rand(-1,1)*14*this.D.driftMult*dt;
+      const s=Math.hypot(this.ovx,this.ovy), cap2=10+this.D.driftMult*8;
+      if(s>cap2){ this.ovx*=cap2/s; this.ovy*=cap2/s; }
+      this.ox=clamp(this.ox+this.ovx*dt, W*0.24, W*0.62);
+      this.oy=clamp(this.oy+this.ovy*dt, 120, H-100);
+    }else{
+      const ox2=this.hx+Math.cos(this.latchAng)*(this.R+5);
+      const oy2=this.hy+Math.sin(this.latchAng)*(this.R+5);
+      this.ox=clamp(ox2, 60+this.R, W-140); this.oy=clamp(oy2, 76+this.R*0.6, H-56-this.R*0.6);
+      this.latchAng=Math.atan2(this.oy-this.hy, this.ox-this.hx) || this.latchAng;
+    }
+    this.pbAng += (this.latched?0:0.05*dt);
+    // pipeta succionadora
+    this.sucOn=Input.btn[0];
+    this.hx=clamp(this.hx+Input.ax2[0]*215*dt, 70, W*0.72);
+    this.hy=clamp(this.hy+Input.ax2[1]*215*dt, 72, H-36);
+    if(this.sucOn && !this.latched){
+      if(dist(this.hx,this.hy,this.ox,this.oy)-this.R <= 16){
+        this.latched=true;
+        this.latchAng=Math.atan2(this.oy-this.hy, this.ox-this.hx);
+        this.goals.fij=true; beep(640,.12,'triangle'); vib(80,.35,.85); sacude(1.5);
+      }
+    }else if(!this.sucOn && this.latched){
+      this.latched=false; beep(300,.08,'triangle',.06);
+    }
+    // aguja: movimiento libre si no está clavada
+    const bloqueada=this.prick>0;
+    if(!bloqueada){
+      this.nx=clamp(this.nx+Input.ax[0]*265*dt, 150, W-24);
+      this.ny=clamp(this.ny+Input.ax[1]*265*dt, 66, H-26);
+      this.tipx=this.nx; this.tipy=this.ny;
+    }
+    // espermatozoides nadan
+    for(const s of this.sperm){
+      s.ph+=dt*8; s.a+=Math.cos(s.ph*0.3)*0.8*dt;
+      s.x+=Math.cos(s.a)*s.v*dt; s.y+=Math.sin(s.a)*s.v*dt;
+      if(s.x<170||s.x>W-60) s.a=Math.PI-s.a;
+      if(s.y<64||s.y>H-40) s.a=-s.a;
+      s.x=clamp(s.x,170,W-60); s.y=clamp(s.y,64,H-40);
+    }
+    // capturar con 🄱 (borde de pulsación)
+    if(Input.hit[1] && !this.carry && this._bloqueo<=0){
+      let best=null, bd=1e18;
+      for(const s of this.sperm){ const d=(s.x-this.nx)**2+(s.y-this.ny)**2; if(d<bd){bd=d;best=s;} }
+      const near = best && dist(this.nx,this.ny,best.x,best.y)<=34*this.D.tolMult;
+      if(near && !best.cap){
+        this.carry=best.g; this.sperm=[];      // una vez capturado, foco total
+        this._resp=1.8;                        // reaparecen después para seguir practicando
+        this.goals.capt=true; this._bloqueo=0.4;
+        beep(720,.09); setTimeout(()=>beep(960,.09),100); vib(90,.5,.9);
+      }
+    }
+    // reaparición de espermatozoides (modo libre: práctica continua)
+    if(this._resp>0){
+      this._resp-=dt;
+      if(this._resp<=0 && this.sperm.length===0){
+        for(let i=0;i<3;i++){
+          const a=rand(0,Math.PI*2), v=[110,85,70][i]*this.D.speedMult;
+          this.sperm.push({x:rand(W*0.6,W*0.85), y:rand(90,420), a, v, ph:rand(0,6), g:i+1});
+        }
+      }
+    }
+    // pinchar / atravesar manteniendo 🄱
+    const contacto=dist(this.nx,this.ny,this.ox,this.oy)<=this.R+8;
+    if(this.prick>0 && this.entry){
+      if(Input.btn[1]){
+        this.prick=Math.min(100,this.prick+55*dt);
+        if(Math.random()<.3) beep(230+this.prick*3,.03,'sawtooth',.04);
+        if(this._vt<=0){ vib(16,.15,.6); this._vt=0.28; }      // pulso suave: la aguja avanza
+        if(this.prick>50 && !this._m1){ this._m1=true; vib(45,.8,.4); } // la zona cede
+        const t=this.prick/100;
+        this.tipx=this.entry.ex+this.entry.dx*this.entry.d*0.92*t;
+        this.tipy=this.entry.ey+this.entry.dy*this.entry.d*0.92*t;
+        if(this.prick>=100){
+          if(!this.goals.punc){ this.goals.punc=true; beep(560,.15,'square'); sacude(4); }
+          if(this.carry){
+            this.carry=null; this.goals.iny=true;
+            for(let k=0;k<12;k++) this.chispas.push({x:this.tipx,y:this.tipy,vx:rand(-90,90),vy:rand(-90,90),t:.7});
+            beep(990,.18,'triangle'); setTimeout(()=>beep(1180,.14,'triangle'),150);
+            vib(260,1,.8); sacude(5.5);
+          }
+        }
+      }else{
+        this.prick=Math.max(0,this.prick-42*dt);
+        if(this.prick<=0){ this.entry=null; this.tipx=this.nx; this.tipy=this.ny; beep(320,.06,'triangle',.05); }
+      }
+    }else if(Input.btn[1] && contacto && this._bloqueo<=0 && bloqueada===false){
+      const dc=dist(this.nx,this.ny,this.ox,this.oy);
+      this.entry={ex:this.nx, ey:this.ny, dx:(this.ox-this.nx)/dc, dy:(this.oy-this.ny)/dc, d:dc};
+      this.prick=0.01; beep(190,.08,'sawtooth',.07); vib(45,.75,.35);
+    }
+    // chispas
+    for(const p of this.chispas){ p.t-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; }
+    this.chispas=this.chispas.filter(p=>p.t>0);
+    // fin del reto completo
+    const gb=this.goals;
+    if(gb.fij&&gb.capt&&gb.punc&&gb.iny){
+      if(!this._celebro){ this._celebro=true; this._celebra=2.6; jingle(true); }
+    }
+    if(this._celebro){
+      this._celebra-=dt;
+      if(this._celebra<=0){
+        this.success=true;
+        this.score=clamp(112-(-this.time)*0.35, 55, 106);
+        this.done=true;
+      }
+    }
+    if(this.time<=0 && !this.done){
+      const n=[gb.fij,gb.capt,gb.punc,gb.iny].filter(Boolean).length;
+      this.success=false; this.score=n*20; this.done=true; jingle(false);
+    }
+  }
+  draw(gx){
+    fondoJuego(gx);
+    // placa de Petri
+    gx.beginPath(); gx.ellipse(W/2,H/2+30,470,230,0,0,Math.PI*2);
+    gx.strokeStyle='rgba(53,224,255,.10)'; gx.lineWidth=3; gx.stroke();
+    // espermatozoides
+    for(const s of this.sperm){
+      const col=s.g===3?'#5dff8a':(s.g===2?'#ffb340':'#ff8fb3');
+      gx.strokeStyle=col; gx.lineWidth=2; gx.beginPath(); gx.moveTo(s.x,s.y);
+      for(let i=1;i<=4;i++) gx.lineTo(s.x-Math.cos(s.a)*i*11-Math.sin(s.a)*Math.sin(s.ph+i)*5,
+                                       s.y-Math.sin(s.a)*i*11+Math.cos(s.a)*Math.sin(s.ph+i)*5);
+      gx.stroke();
+      gx.fillStyle=col; gx.beginPath(); gx.ellipse(s.x,s.y,7,5,s.a,0,Math.PI*2); gx.fill();
+    }
+    // oocito
+    const R=this.R;
+    gx.beginPath(); gx.arc(this.ox,this.oy,R,0,Math.PI*2);
+    gx.fillStyle='#1a1226'; gx.fill();
+    gx.strokeStyle=this.latched?'#5dff8a':'#ff8fb3'; gx.lineWidth=8; gx.stroke();
+    gx.beginPath(); gx.arc(this.ox,this.oy,R-13,0,Math.PI*2); gx.fillStyle='#39224a'; gx.fill();
+    // cuerpo polar decorativo
+    const pxa=this.ox+Math.cos(this.pbAng)*(R-2), pya=this.oy+Math.sin(this.pbAng)*(R-2);
+    gx.fillStyle='#ffcf6e'; gx.beginPath(); gx.arc(pxa,pya,9,0,Math.PI*2); gx.fill();
+    // espermatozoide ya inyectado
+    if(this.goals.iny){
+      const ix=this.ox+Math.cos(this.pbAng+2.4)*R*0.25, iy=this.oy+Math.sin(this.pbAng+2.4)*R*0.25;
+      gx.strokeStyle='#5dff8a'; gx.lineWidth=2; gx.beginPath(); gx.moveTo(ix,iy);
+      for(let i=1;i<=4;i++) gx.lineTo(ix+i*9, iy+Math.sin(this.time*9+i)*4);
+      gx.stroke(); gx.fillStyle='#5dff8a'; gx.beginPath(); gx.ellipse(ix,iy,6,4.4,0,0,Math.PI*2); gx.fill();
+    }
+    // pipeta succionadora (izquierda)
+    gx.strokeStyle='#ff8fb3'; gx.lineWidth=10; gx.lineCap='round';
+    gx.beginPath(); gx.moveTo(16,this.hy); gx.lineTo(this.hx-34,this.hy); gx.stroke();
+    gx.lineWidth=4;
+    gx.beginPath(); gx.moveTo(this.hx-34,this.hy); gx.lineTo(this.hx,this.hy); gx.stroke();
+    if(this.sucOn){
+      gx.fillStyle='rgba(93,255,138,.35)';
+      gx.beginPath(); gx.arc(this.hx,this.hy,7,0,Math.PI*2); gx.fill();
+    }
+    // aguja (derecha)
+    const tipx_=this.prick>0?this.tipx:this.nx, tipy_=this.prick>0?this.tipy:this.ny;
+    gx.strokeStyle='#d7ecff'; gx.lineWidth=6;
+    gx.beginPath(); gx.moveTo(W-16,tipy_); gx.lineTo(tipx_+34,tipy_); gx.stroke();
+    gx.strokeStyle='#35e0ff'; gx.lineWidth=3;
+    gx.beginPath(); gx.moveTo(tipx_+34,tipy_); gx.lineTo(tipx_,tipy_); gx.stroke();
+    if(this.prick>0 && this.entry){
+      // marca del punto de entrada a la zona
+      gx.strokeStyle='rgba(255,207,110,.8)'; gx.lineWidth=2; gx.setLineDash([4,4]);
+      gx.beginPath(); gx.arc(this.entry.ex,this.entry.ey,10,0,Math.PI*2); gx.stroke();
+      gx.setLineDash([]);
+    }
+    if(this.carry){ // espermatozoide cargado en la aguja
+      gx.fillStyle='#5dff8a'; gx.beginPath(); gx.ellipse(tipx_+2,tipy_,6,4.5,0,0,Math.PI*2); gx.fill();
+      gx.strokeStyle='#5dff8a'; gx.beginPath(); gx.moveTo(tipx_+8,tipy_);
+      for(let i=1;i<=3;i++) gx.lineTo(tipx_+8+i*8, tipy_+Math.sin(this.time*10+i)*3);
+      gx.stroke();
+    }
+    for(const p of this.chispas){ gx.globalAlpha=p.t*1.6; gx.fillStyle='#5dff8a';
+      gx.fillRect(p.x-2,p.y-2,4,4); gx.globalAlpha=1; }
+    this._checklist(gx);
+    // celebración
+    if(this._celebro){
+      gx.fillStyle='rgba(93,255,138,.9)'; gx.font='bold 26px system-ui'; gx.textAlign='center';
+      gx.fillText('🎉 ¡ICSI COMPLETA! sigue practicando…', W/2, 120); gx.textAlign='left';
+    }
+  }
+  _checklist(gx){
+    const gb=this.goals;
+    const items=[
+      ['Fijar el oocito', gb.fij],
+      ['Capturar espermatozoide', gb.capt],
+      ['Pinchar la zona', gb.punc],
+      ['Inyectar', gb.iny],
+    ];
+    const bx=W-268, by=64;
+    gx.fillStyle='rgba(8,18,30,.75)'; gx.fillRect(bx,by,252,items.length*22+14);
+    gx.strokeStyle='#26405e'; gx.strokeRect(bx+.5,by+.5,252,items.length*22+14);
+    gx.font='13px system-ui';
+    items.forEach((it,i)=>{
+      gx.fillStyle= it[1]?'#5dff8a':'#8fa8c9';
+      gx.fillText((it[1]?'✓ ':'○ ')+it[0], bx+12, by+20+i*22);
+    });
+  }
+}
+
+/* ---------------- Catálogo de fases ---------------- */
+const LEVELS=[
+  { nombre:'1 · Alineación del oocito',
+    fact:'<b>Lo que aprendes:</b> antes de pinchar se gira el oocito para dejar el <b>cuerpo polar</b> a las 12 o 6 en punto. Ahí está el huso meiótico: si la aguja entra por otra posición, se pueden dañar los cromosomas.',
+    obj:'Gira cada oocito con el stick ←→ y deja el cuerpo polar (pepita naranja) dentro del arco verde de las 6 en punto. Repite con 3 oocitos.',
+    make:(D)=>new NivAlineación(D) },
+  { nombre:'2 · Fijación con pipeta succionadora',
+    fact:'<b>Lo que aprendes:</b> una <b>pipeta succionadora</b> (~20 µm) mantiene el oocito quieto. La succión debe ser <b>justa</b>: poca y se escapa, mucha y la zona pelúcida / oolema se deforma o rompe (¡frágil!).',
+    obj:'Mantén 🄱 (Espacio) para aumentar la succión y suéltalo para bajarla. Quédate en la banda verde 1,5 s sin deformar demasiado el oocito.',
+    make:(D)=>new NivFijación(D) },
+  { nombre:'3 · Selección y captura del espermatozoide',
+    fact:'<b>Lo que aprendes:</b> se elige el espermatozoide por <b>morfología</b> y <b>motilidad</b>: cabeza normal y nado progresivo. Después se inmobiliza golpeándole la cola con la aguja antes de aspirarlo.',
+    obj:'Persigue a los espermatozoides con la aguja y captura uno de calidad con 🄱 (X). El de ⭐⭐⭐ también amarra mejor la puntuación.',
+    make:(D)=>new NivCaptura(D) },
+  { nombre:'4 · Atravesar la zona pelúcida',
+    fact:'<b>Lo que aprendes:</b> la aguja entra por las <b>3 en punto</b>, atraviesa la <b>zona pelúcida</b> (capa protectora) y avanza hasta incidir en la membrana del lado opuesto. Temblor o desviación = daño.',
+    obj:'Mantén 🄰 (Espacio) para avanzar y compensa el corredor verde con el stick ↑↓ sin dañar el oocito.',
+    make:(D)=>new NivZona(D) },
+  { nombre:'5 · Microinyección del espermatozoide',
+    fact:'<b>Lo que aprendes:</b> una vez dentro, se <b>aspira un poco de citoplasma</b> (el «rebojo») para confirmar que la membrana está rota; se deposita el espermatozoide y se retira la aguja despacito. ¡Listo: fecundado!',
+    obj:'Guía la aguja al anillo verde, mantén 🄰 para aspirar y pulsa 🄱 (X) para inyectar el espermatozoide.',
+    make:(D)=>new NivInyección(D) },
+  { nombre:'6 · Modo libre · las DOS pipetas',
+    fact:'<b>Lo que aprendes:</b> en el laboratorio la mano izquierda maneja la <b>pipeta succionadora</b> y la derecha la <b>aguja</b>, a la vez. Aquí lo practicas todo seguido: fijar por succión, capturar el espermatozoide, pinchar e inyectar. Modo libre: no se puede perder.',
+    obj:'Coordinación con los DOS sticks: el izquierdo maneja la succionadora, el derecho la aguja. Fija el oocito con la succionadora + 🄰, captura el espermatozoide con 🄱 y pínchalo manteniendo 🄱 para inyectarlo.',
+    make:(D)=>new NivLibre(D) },
+];
+
+/* ---------------- Motor / estados ---------------- */
+let state='menu';           // menu | niveles | controles | intro | playing | result
+let D = DIFFS[Save.data.diff];
+let nivel = 0;
+let level = null;
+
+const $=(id)=>document.getElementById(id);
+const screens={'menu':'scr-menu','niveles':'scr-niveles','controles':'scr-controles','intro':'scr-intro','result':'scr-result'};
+function setState(s){
+  state=s;
+  for(const k in screens) $(screens[k]).classList.toggle('activa', k===s);
+  document.body.classList.toggle('jugando', s==='playing');
+  if(s!=='playing' && Tactil.zonas){ // suelta los joysticks si sales del nivel
+    Tactil.zonas={}; Tactil.ax=[0,0]; Tactil.axH=[0,0];
+    Tactil.a=false; Tactil.b=false;
+    document.getElementById('joyBase').style.display='none';
+    document.getElementById('joyBaseH').style.display='none';
+  }
+}
+
+/* --- navegación de menús con mando --- */
+let focoIdx=0;
+function refrescarFoco(){
+  const scr=document.querySelector('.screen.activa');
+  if(!scr) return;
+  const bots=[...scr.querySelectorAll('button')];
+  if(focoIdx>=bots.length) focoIdx=0;
+  bots.forEach((b,i)=>{ b.classList.toggle('sel', i===focoIdx); if(i===focoIdx) b.focus(); });
+  scr._bots=bots;
+}
+addEventListener('click', ()=>{ setTimeout(refrescarFoco,0); });
+function navegarMando(){
+  const scr=document.querySelector('.screen.activa'); if(!scr) return;
+  const bots=scr._bots; if(!bots||!bots.length) return;
+  const dir=Input.stickDirHit;
+  if(dir==='aba'||dir==='der'){ focoIdx=(focoIdx+1)%bots.length; refrescarFoco(); beep(500,.04,'triangle',.05); }
+  if(dir==='arr'||dir==='izq'){ focoIdx=(focoIdx-1+bots.length)%bots.length; refrescarFoco(); beep(460,.04,'triangle',.05); }
+  if(Input.padHitA) bots[focoIdx].click();
+}
+
+/* --- menú: botones --- */
+function sincronizarDificultad(){
+  document.querySelectorAll('.difi').forEach(b=>{
+    b.classList.toggle('sel', b.dataset.d===Save.data.diff);
+  });
+}
+document.querySelectorAll('.difi').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    Save.data.diff=b.dataset.d; Save.save(); D=DIFFS[Save.data.diff];
+    sincronizarDificultad(); beep(700,.06);
+    actualizarProgreso();
+  });
+});
+$('bJugar').addEventListener('click', ()=>{ abrirNiveles(); });
+$('bLibre').addEventListener('click', ()=>{ abrirIntro(5); });
+$('bControles').addEventListener('click', ()=>{ setState('controles'); refrescarFoco(); });
+function sincronizarSonido(){
+  $('bSonido').textContent = Save.data.sound ? '🔊 Sonido: sí' : '🔇 Sonido: no';
+}
+$('bSonido').addEventListener('click', ()=>{
+  Save.data.sound=!Save.data.sound; Save.save(); sincronizarSonido(); beep(700,.06);
+});
+function sincronizarVibracion(){
+  $('bVibe').textContent = Save.data.vibe ? '📳 Vibración: sí' : '🔕 Vibración: no';
+}
+$('bVibe').addEventListener('click', ()=>{
+  Save.data.vibe=!Save.data.vibe; Save.save(); sincronizarVibracion(); if(Save.data.vibe) vib(60,.4,.7);
+});
+function sincronizarCoop(){
+  $('bCoop').textContent = Save.data.coop ? '👥 Cooperativo: sí' : '👥 Cooperativo: no';
+  document.body.classList.toggle('coop', Save.data.coop);
+}
+$('bCoop').addEventListener('click', ()=>{
+  Save.data.coop=!Save.data.coop; Save.save(); sincronizarCoop();
+  beep(600,.08,'triangle'); if(Save.data.coop) vib(50,.3,.6);
+});
+$('bVolverCtrl').addEventListener('click', ()=>{ setState('menu'); refrescarFoco(); });
+$('bVolverMenu').addEventListener('click', ()=>{ setState('menu'); refrescarFoco(); });
+$('bIntroVolver').addEventListener('click', ()=>{ abrirNiveles(); });
+/* pantalla completa automática en móvil al empezar (mejor experiencia táctil) */
+function pantallaCompleta(){
+  if(!document.body.classList.contains('tactil')) return;
+  try{
+    const el=document.documentElement;
+    if(!document.fullscreenElement){
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if(req){ const pr=req.call(el); if(pr && pr.catch) pr.catch(()=>{}); }
+    }
+    if(navigator.screenOrientation && navigator.screenOrientation.lock){
+      navigator.screenOrientation.lock('landscape').catch(()=>{});
+    }
+  }catch(e){}
+}
+$('bEmpezar').addEventListener('click', ()=>{ pantallaCompleta(); empezarNivel(); });
+$('bReintentar').addEventListener('click', ()=>{ pantallaCompleta(); empezarNivel(); });
+$('bResMenu').addEventListener('click', ()=>{ setState('menu'); refrescarFoco(); });
+$('bSiguiente').addEventListener('click', ()=>{
+  if(nivel+1<LEVELS.length && Save.unlockedNivel(nivel+1)) abrirIntro(nivel+1);
+  else abrirNiveles();
+});
+
+function actualizarProgreso(){
+  const t=Save.total();
+  $('progresoMenu').textContent=`⭐ ${t} / ${LEVELS.length*3} estrellas · Dificultad: ${D.label}`;
+}
+function abrirNiveles(){
+  const tb=$('tablaNiveles'); tb.innerHTML='';
+  LEVELS.forEach((L,i)=>{
+    const tr=document.createElement('tr');
+    const est=Save.data.stars[Save.data.diff][i];
+    const desb=Save.unlockedNivel(i);
+    const dots='★'.repeat(est)+'☆'.repeat(3-est);
+    tr.innerHTML = desb
+      ? `<td style="width:38%">${L.nombre}</td><td class="est">${dots}</td>
+         <td><button class="btn" data-n="${i}">${est>0?'↺ Repetir':'▶ Jugar'}</button></td>`
+      : `<td class="bloq">${L.nombre}</td><td class="est bloq">🔒</td>
+         <td class="bloq" style="font-size:13px">Consigue ⭐ en la fase anterior</td>`;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll('button[data-n]').forEach(b=>{
+    b.addEventListener('click', ()=>abrirIntro(+b.dataset.n));
+  });
+  setState('niveles'); refrescarFoco();
+}
+function abrirIntro(i){
+  nivel=i;
+  const L=LEVELS[i];
+  $('introTitulo').textContent=`${L.nombre} · ${D.label}`;
+  let cuerpo=L.fact;
+  if(Save.data.coop){
+    const ROLES=[
+      '<div class="facts coop">👥 <b>Jugador 2</b> conduce esta fase: aguja de microinyección — lado DERECHO (stick der. / IJKL).</div>',
+      '<div class="facts coop">👥 <b>Jugador 1</b> conduce esta fase: pipeta succionadora — lado IZQUIERDO (stick izq. / WASD) y mantén 🄰 para succionar.</div>',
+      '<div class="facts coop">👥 <b>Jugador 2</b> conduce esta fase: captura con la aguja (🄱, lado derecho).</div>',
+      '<div class="facts coop">👥 En parejas: <b>J2</b> dirige la aguja con el stick derecho · <b>J1</b> mantén 🄰 para avanzar y avisar cuando llegue.</div>',
+      '<div class="facts coop">👥 En parejas: <b>J2</b> sitúa la aguja y aprieta 🄱 en el instante justo · <b>J1</b> succiona con 🄰.</div>',
+      '<div class="facts coop">👥 ¡Cada jugador una mano, como en el laboratorio! <b>J1 = pipeta succionadora</b> (lado izq.) · <b>J2 = aguja de inyección</b> (lado der.). Móvil: cada uno un extremo de la pantalla.</div>',
+    ];
+    cuerpo=L.fact+ROLES[i];
+  }
+  $('introCuerpo').innerHTML=cuerpo;
+  $('introObjetivo').textContent=`🎯 Objetivo: ${L.obj}`;
+  setState('intro'); refrescarFoco();
+}
+function empezarNivel(){
+  level = LEVELS[nivel].make(D);
+  level.__t0 = level.time;
+  setState('playing');
+  beep(520,.08,'square');
+}
+function terminarNivel(){
+  const s=Math.round(level.score);
+  const stars = s>=95?3 : s>=85?2 : s>=60?1 : 0;
+  Save.setStars(nivel, stars);
+  $('resTitulo').textContent = level.success ? '✅ ¡Fase completada!' : '⚠️ Casi lo tienes…';
+  const txtE = '★'.repeat(stars)+'☆'.repeat(3-stars);
+  $('resEstrellas').innerHTML=[...txtE].map((c,i)=>`<span style="animation-delay:${i*0.13}s">${c}</span>`).join('');
+  $('resPuntos').textContent=`Puntuación: ${s} / 100 · ${D.label} · ⭐ guardadas`;
+  $('resFact').innerHTML = LEVELS[nivel].fact;
+  const haySig = nivel+1<LEVELS.length && Save.unlockedNivel(nivel+1);
+  $('bSiguiente').style.display = haySig? '':'none';
+  setState('result'); refrescarFoco();
+  jingle(level.success);
+}
+function gotoNiveles(){ level=null; abrirNiveles(); }
+
+/* ---------------- Fondo animado del menú ---------------- */
+let tGlobal=0;
+function fondoMenu(dt){
+  tGlobal+=dt;
+  g.fillStyle='#060a12'; g.fillRect(0,0,W,H);
+  // placa de Petri gigante
+  g.strokeStyle='rgba(53,224,255,.09)'; g.lineWidth=2;
+  g.beginPath(); g.ellipse(W/2,H/2,470,230,0,0,Math.PI*2); g.stroke();
+  for(let i=0;i<20;i++){
+    const a=tGlobal*0.15+i;
+    const x=W/2+Math.cos(a)*(60+i*18), y=H/2+Math.sin(a*0.7)*(40+i*7);
+    g.fillStyle=i%3?'rgba(255,143,179,.30)':'rgba(53,224,255,.30)';
+    g.beginPath(); g.arc(x,y,2.5,0,Math.PI*2); g.fill();
+  }
+  // espermatozoide decorativo que "nada"
+  const sx=(tGlobal*80)%W, sy=H/2+Math.sin(tGlobal*2)*110;
+  g.strokeStyle='rgba(255,143,179,.4)'; g.lineWidth=2;
+  g.beginPath(); g.moveTo(sx,sy);
+  for(let i=1;i<=5;i++) g.lineTo(sx-i*10, sy+Math.sin(tGlobal*8+i)*6);
+  g.stroke();
+  g.fillStyle='rgba(255,143,179,.55)';
+  g.beginPath(); g.ellipse(sx,sy,7,5,0,0,Math.PI*2); g.fill();
+}
+
+/* ---------------- HUD común ---------------- */
+function drawHUD(){
+  const L=LEVELS[nivel], m=level;
+  g.fillStyle='#08121e'; g.fillRect(0,0,W,52);
+  g.strokeStyle='#26405e'; g.beginPath(); g.moveTo(0,52.5); g.lineTo(W,52.5); g.stroke();
+  g.fillStyle='#e2f0ff'; g.font='bold 15px system-ui';
+  g.fillText(L.nombre+' · '+D.label, 16, 22);
+  if(m.obj){ g.fillStyle='#8fa8c9'; g.font='11.5px system-ui'; g.fillText(m.obj, 16, 41); }
+  // tiempo
+  g.fillStyle='#0a1725'; g.fillRect(W-470,18,300,14);
+  g.fillStyle=m.time<8?'#ff5d5d':'#35e0ff';
+  g.fillRect(W-470,18,300*Math.max(0,Math.min(1,m.time/(m.__t0||m.time||1))),14);
+  g.strokeStyle='#26405e'; g.strokeRect(W-469.5,18.5,300,14);
+  g.fillStyle='#8fa8c9'; g.font='12px system-ui';
+  g.fillText('⏱', W-492, 29);
+  if(m.lives!=null){
+    g.fillStyle='#ff5d5d'; g.font='16px system-ui'; g.textAlign='right';
+    g.fillText('♥'.repeat(Math.max(0,m.lives)), W-140, 30); g.textAlign='left';
+  }
+  g.fillStyle='rgba(8,18,30,.85)'; g.fillRect(0,H-34,W,34);
+  g.fillStyle='#8fa8c9'; g.font='13px system-ui';
+  g.fillText('🕹️ '+m.hint+'      ·    Esc: salir', 16, H-13);
+  // cooperativo: quién lleva cada cosa
+  if(Save.data.coop){
+    const ROLES=[
+      'J2 · gira el oocito (aguja)',
+      'J1 · succión con la pipeta (🄰)',
+      'J2 · captura con la aguja (🄱)',
+      'J2 mueve la aguja · J1 mantiene 🄰 para avanzar',
+      'J2 sitúa y 🄱 inyecta · J1 succiona con 🄰',
+      '👥 a la vez: J1 pipeta (izq.) · J2 aguja (der.)',
+    ];
+    g.fillStyle='#ff8fb3'; g.font='bold 13px system-ui'; g.textAlign='right';
+    g.fillText('👥 '+ROLES[nivel], W-16, 24);
+    g.textAlign='left';
+  }
+}
+
+/* ---------------- Guías de joysticks táctiles (primeros segundos) ---------------- */
+function guiasTactiles(m){
+  if(!document.body.classList.contains('tactil')) return;
+  const elapsed=(m.__t0||0)-m.time;
+  const fuerte = elapsed<7 || !Tactil.usados;
+  function guia(x, color, texto){
+    g.globalAlpha= fuerte? .55 : .15;    // después de empezar: anillos suaves de referencia
+    g.strokeStyle=color; g.lineWidth=2.5; g.setLineDash([7,6]);
+    g.beginPath(); g.arc(x,H-108,46,0,Math.PI*2); g.stroke(); g.setLineDash([]);
+    g.fillStyle=color; g.beginPath(); g.arc(x,H-108,13,0,Math.PI*2); g.fill();
+    if(fuerte){
+      g.fillStyle=color; g.font='bold 13px system-ui'; g.textAlign='center';
+      g.fillText(texto, x, H-46); g.textAlign='left';
+    }
+    g.globalAlpha=1;
+  }
+  const coop = Save.data.coop;
+  guia(W-100, '#35e0ff', coop? 'Aguja · J2 🄱' : 'Aguja');   // derecha (siempre hay aguja)
+  // joystick izquierdo: pipeta succionadora (modo libre y cooperativo)
+  if(m.hx!==undefined || coop) guia(100, '#ff8fb3', coop? 'Pipeta · J1 🄰' : 'Pipeta');
+}
+
+/* ---------------- Bucle principal ---------------- */
+let last=performance.now();
+function loop(t){
+  const dt=Math.min(0.05,(t-last)/1000); last=t;
+  Input.update();
+  document.getElementById('padstatus').textContent =
+    Input.connected? '🎮 mando activo — ¡a microinyectar!' :
+    (Tactil.usados? '📱 controles táctiles activos' : '🎮 sin mando — usa teclado, táctil o gamepad');
+
+  if(state==='playing' && level){
+    level.update(dt);
+    g.save();
+    if(sacudida>0.3){ g.translate(rand(-sacudida,sacudida), rand(-sacudida,sacudida)); sacudida*=0.86; }
+    else sacudida=0;
+    fondoJuego(g);
+    level.draw(g);
+    drawHUD();
+    guiasTactiles(level);
+    g.restore();
+    if(level.done){ terminarNivel(); }
+  }else{
+    fondoMenu(dt);
+    navegarMando();
+  }
+  requestAnimationFrame(loop);
+}
+setState('menu');
+sincronizarDificultad();
+sincronizarSonido();
+sincronizarVibracion();
+sincronizarCoop();
+actualizarProgreso();
+addEventListener('pointerdown', ()=>{ beep(1,0.001,'sine',0.001); }, {once:true});
+addEventListener('gamepadconnected', ()=>{ beep(740,.12,'triangle'); });
+requestAnimationFrame(loop);
+</script>
+<script>
+/* PWA: registrar el service worker (juego jugable sin conexión una vez instalado) */
+if('serviceWorker' in navigator){
+  addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>

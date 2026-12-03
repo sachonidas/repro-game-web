@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="f" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c1a2e"/><stop offset="1" stop-color="#050a12"/>
+    </linearGradient>
+    <radialGradient id="oo" cx=".38" cy=".35" r="1">
+      <stop offset="0" stop-color="#ffd9e6"/><stop offset="1" stop-color="#e05a8a"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#f)"/>
+  <!-- oocito -->
+  <circle cx="230" cy="270" r="140" fill="url(#oo)"/>
+  <circle cx="230" cy="270" r="140" fill="none" stroke="#ffe9f1" stroke-width="14" opacity=".8"/>
+  <circle cx="230" cy="270" r="72" fill="#7a1040" opacity=".55"/>
+  <!-- cuerpo polar -->
+  <circle cx="330" cy="392" r="30" fill="#7a1040" opacity=".75"/>
+  <!-- espermatozoide -->
+  <circle cx="392" cy="140" r="26" fill="#35e0ff"/>
+  <path d="M412 152 q60 40 44 110 q-10 44 -70 46" fill="none" stroke="#35e0ff" stroke-width="16" stroke-linecap="round" opacity=".9"/>
+  <!-- aguja de microinyección -->
+  <path d="M40 84 L200 224 L186 240 L28 100 Z" fill="#cfe8ff"/>
+  <path d="M200 224 L232 250 L212 268 L186 240 Z" fill="#8fb8d8"/>
+  <rect x="18" y="58" width="52" height="70" rx="10" fill="#35e0ff"/>
+  <!-- texto -->
+  <text x="256" y="490" font-family="Menlo, Consolas, monospace" font-size="72" font-weight="bold" fill="#e2f0ff" text-anchor="middle" letter-spacing="8">ICSI</text>
+</svg>

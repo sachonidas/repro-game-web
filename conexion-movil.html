@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!-- Página de conexión rápida: muestra el QR para abrir ICSI Lab en el móvil -->
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ICSI Lab · escanear con el móvil</title>
+<style>
+  body{background:#04070e;color:#e2f0ff;font-family:"Segoe UI",system-ui,sans-serif;
+       display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;}
+  .card{background:rgba(10,14,26,.94);border:1px solid #26405e;border-radius:16px;
+        padding:32px 40px;text-align:center;max-width:420px;}
+  h1{color:#ff8fb3;font-size:26px;letter-spacing:2px;margin-bottom:6px;}
+  p{color:#8fa8c9;font-size:15px;line-height:1.6;margin:10px 0;}
+  .url{font-family:ui-monospace,monospace;color:#35e0ff;font-size:18px;
+       background:#0a1725;border-radius:8px;padding:8px 14px;display:inline-block;margin:8px 0;}
+  .qr{background:#fff;border-radius:12px;padding:10px;display:inline-block;margin:10px 0;}
+  note{color:#5d7f9d;font-size:12px;}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>🧬 ICSI LAB</h1>
+    <p>Abre esta dirección en el navegador del móvil <b>(mismo WiFi que el Mac)</b>:</p>
+    <div class="url">http://192.168.4.34:8081</div>
+    <div class="qr"><img src="qr.svg" alt="Código QR" width="260" height="260"></div>
+    <p>…o apunta la cámara del móvil al QR 📷</p>
+    <note>Escribe la IP en el navegador a mano si el QR no te deja. Juega en horizontal. La IP cambia si cambias de red: regenera qr.svg o consulta `ipconfig getifaddr en0`.</note>
+  </div>
+</body>
+</html>
