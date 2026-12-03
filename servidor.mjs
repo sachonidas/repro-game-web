@@ -1,4 +1,4 @@
-// Servidor local para ChipQuest — `node servidor.mjs` y abre http://localhost:8080
+// Servidor local de ICSI Lab — `node servidor.mjs` y abre http://localhost:8080
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
@@ -25,4 +25,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404); res.end('No encontrado');
   }
-}).listen(PUERTO, () => console.log(`🎮 ChipQuest corriendo en  http://localhost:${PUERTO}`));
+}).listen(PUERTO, () => console.log(`🧬 ICSI Lab corriendo en  http://localhost:${PUERTO}`));
